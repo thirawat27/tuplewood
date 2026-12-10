@@ -1,0 +1,153 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x64,   os: ubuntu-latest }
+          - { name: Windows x64, os: windows-latest }
+          - { name: macOS arm64, os: macos-latest }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # rust-toolchain.toml pins the version; rustup installs it (and its components) here.
+      - name: Install Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustc -vV
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
+
+      - name: Clippy
+        if: runner.os == 'Linux'
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked --no-fail-fast
+
+  # The package the way people use it: QBNex is built from its main branch, the package
+  # is installed with qbit, and every program in tests/cases is compiled and run by the
+  # QBNex conformance runner against its .out.
+  programs:
+    name: Programs (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x64,   os: ubuntu-latest,  platform: linux-x64,   lib: libqb_tuplewood.so }
+          - { name: Windows x64, os: windows-latest, platform: windows-x64, lib: qb_tuplewood.dll }
+    env:
+      QBNEX_CI: "1"
+      QBNEX_SKIP_PACKAGES: "1"
+      QBIT_NO_UPDATE_CHECK: "1"
+      QBNEX_PACKAGES: ${{ github.workspace }}/store
+    steps:
+      # Packages need a QBNex that has qbit; until its main branch has one there is
+      # nothing to run the programs with.
+      - name: Does QBNex main have qbit
+        id: qbnex
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api repos/thirawat27/QBNex/contents/crates/tools/qbit/Cargo.toml?ref=main >/dev/null 2>&1; then
+            echo "ready=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::QBNex main has no qbit yet, so the programs are not run"
+            echo "ready=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.qbnex.outputs.ready == '1'
+        with:
+          persist-credentials: false
+          path: tuplewood
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.qbnex.outputs.ready == '1'
+        with:
+          repository: thirawat27/QBNex
+          ref: main
+          persist-credentials: false
+          path: qbnex
+
+      - name: Install Linux dependencies
+        if: steps.qbnex.outputs.ready == '1' && runner.os == 'Linux'
+        run: for i in 1 2 3 4 5; do sudo apt-get -o Acquire::Retries=5 update && sudo apt-get -o Acquire::Retries=5 install -y libasound2-dev libudev-dev libxkbcommon-dev libx11-dev pkg-config && ok=1 && break; sleep 20; done; [ -n "${ok:-}" ]
+
+      - name: Install Rust toolchain
+        if: steps.qbnex.outputs.ready == '1'
+        shell: bash
+        run: |
+          cd qbnex && rustup toolchain install
+          cd ../tuplewood && rustup toolchain install
+
+      - name: Build QBNex (Unix)
+        if: steps.qbnex.outputs.ready == '1' && runner.os != 'Windows'
+        working-directory: qbnex
+        run: bash ./scripts/setup_lnx.sh
+
+      - name: Build QBNex (Windows)
+        if: steps.qbnex.outputs.ready == '1' && runner.os == 'Windows'
+        working-directory: qbnex
+        shell: cmd
+        run: scripts\setup_win.cmd
+
+      - name: Build and install the package
+        if: steps.qbnex.outputs.ready == '1'
+        shell: bash
+        run: |
+          set -e
+          (cd tuplewood && cargo build --release --locked)
+          mkdir -p tuplewood/lib/${{ matrix.platform }}
+          cp tuplewood/target/release/${{ matrix.lib }} tuplewood/lib/${{ matrix.platform }}/
+          qbit=qbnex/qbit; [ "$RUNNER_OS" = "Windows" ] && qbit=qbnex/qbit.exe
+          "$qbit" install ./tuplewood --quiet
+          "$qbit" list
+
+      - name: Compile the examples
+        if: steps.qbnex.outputs.ready == '1'
+        shell: bash
+        run: |
+          set -e
+          qb=qbnex/qb; qbit=qbnex/qbit; [ "$RUNNER_OS" = "Windows" ] && qb=qbnex/qb.exe && qbit=qbnex/qbit.exe
+          "$qbit" install formkit --quiet
+          for f in tuplewood/examples/*.bas; do "$qb" "$f" -o "${f%.bas}.exe"; test -s "${f%.bas}.exe"; done
+          cd tuplewood/examples && ./sales.exe && ./sales.exe
+
+      - name: Run the programs
+        if: steps.qbnex.outputs.ready == '1'
+        shell: bash
+        run: |
+          qb=$PWD/qbnex/qb; [ "$RUNNER_OS" = "Windows" ] && qb=$PWD/qbnex/qb.exe
+          cd qbnex
+          cargo run --locked --release -p qbnex-conformance -- --qb "$qb" --cases ../tuplewood/tests/cases --timeout 60

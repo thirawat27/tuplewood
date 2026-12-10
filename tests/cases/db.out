@@ -1,0 +1,39 @@
+last id 3 changes 1 
+rows 3 cols 4 name
+ 1 [Coffee] 45.5  0 20
+ 2 [ชาเย็น] 35  0 100
+ 3 [O'Brien"; DROP TABLE product; --] 0 -1 -1
+after the end 0 
+below 50: 2 
+ 3 ชาเย็น 0 
+-1  0 
+total 239 
+-1  0  0  3 
+-1  9223372036854775807 0.1 2.5 []
+ 3  3  2 Coffee 45.5 []
+name,price
+Coffee,45.5
+ชาเย็น,35
+"O'Brien""; DROP TABLE product; --",
+ 0  1 
+near "SELEC": syntax error, at: SELEC 1
+no such column: nope, at: nope FROM product
+ 0 the query has no statement: use Prepare first (closing the database ends its queries)
+ 0 the value :id is not set (SetNull makes it empty)
+no value ':idd' in the statement; it has :id
+there is no row to read 'name' from: use it after Fetch returned -1
+-1 no column 'nmae'; the query gives name
+ 0 'Coffee' is not a number; read it with Str
+NOT NULL constraint failed: product.name
+the text is not UTF-8; store bytes that are not text with SetBlob
+this database is open already: Close it before opening another
+a transaction is not finished: use Commit to keep its changes or Rollback to drop them, then Close
+[] 0 
+ 0 the database is not open
+the query has no statement: use Prepare first (closing the database ends its queries)
+-1  0 
+wal delete
+copy: 4 
+attempt to write a readonly database
+the backup cannot be the database itself: tuplewood_case_copy.db
+done

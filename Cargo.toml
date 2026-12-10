@@ -1,0 +1,32 @@
+[package]
+name = "qb-tuplewood"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.100"
+description = "The `tuplewood` package of QBNex: the qb_tuplewood library behind the db module (SQL databases in one file, with SQLite)."
+repository = "https://github.com/thirawat27/tuplewood"
+publish = false
+
+[lib]
+name = "qb_tuplewood"
+path = "src/lib.rs"
+# cdylib: the library the QBNex runner opens at run time (DECLARE DYNAMIC LIBRARY "qb_tuplewood");
+# rlib: so the tests can call the database code directly
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# "bundled" compiles the SQLite source that comes with the crate, so the library needs no
+# SQLite on the computer. That is C: building this package needs a C compiler, using it does not.
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled", "cache"] }
+
+[profile.release]
+opt-level = 3
+debug = false
+panic = "abort"
+codegen-units = 1
+lto = true
+strip = "symbols"
+
+[profile.dev]
+panic = "abort"

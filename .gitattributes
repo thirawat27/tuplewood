@@ -1,0 +1,4 @@
+# Test data is read byte for byte (a quoted CSV field keeps its own line break):
+# core.autocrlf must not turn it into CRLF.
+tests/** -text
+*.sh text eol=lf

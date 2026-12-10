@@ -1,0 +1,21 @@
+[package]
+name = "tuplewood"
+version = "0.1.0"
+description = "SQL databases in one file, with SQLite: tables, queries with values filled in safely, transactions and backups"
+license = "MIT"
+qbnex = ">=2.3.2"
+abi = 1
+homepage = "https://github.com/thirawat27/tuplewood"
+repository = "https://github.com/thirawat27/tuplewood"
+keywords = ["database", "sql", "sqlite"]
+
+[modules]
+db = "bas/db.bas"
+
+[libs]
+windows-x64 = ["lib/windows-x64/qb_tuplewood.dll"]
+windows-arm64 = ["lib/windows-arm64/qb_tuplewood.dll"]
+linux-x64 = ["lib/linux-x64/libqb_tuplewood.so"]
+linux-arm64 = ["lib/linux-arm64/libqb_tuplewood.so"]
+macos-x64 = ["lib/macos-x64/libqb_tuplewood.dylib"]
+macos-arm64 = ["lib/macos-arm64/libqb_tuplewood.dylib"]

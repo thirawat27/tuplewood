@@ -1,0 +1,10 @@
+/target
+/lib
+*.zip
+__pycache__/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.exe
+*.part
