@@ -4,7 +4,7 @@
 //! A query runs to its end at once and keeps its rows, so a program that walks through them
 //! holds no lock on the file, and may change the same table inside the loop.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -19,6 +19,10 @@ const BUSY_WAIT: Duration = Duration::from_secs(5);
 /// Pages of the file SQLite may keep in memory, used as they are read: 16 MiB.
 const CACHE_KIB: i64 = 16 * 1024;
 
+/// How many queries that were left behind are kept, and the size of their rows in bytes.
+const LEFT_MAX: usize = 1000;
+const LEFT_SIZE: usize = 64 << 20;
+
 /// Whole numbers up to here are exact in a DOUBLE.
 const EXACT: f64 = 9_007_199_254_740_992.0;
 
@@ -28,9 +32,15 @@ pub struct Store {
     dbs: HashMap<i32, Database>,
     queries: HashMap<i32, Query>,
     /// Which query the variable at an address has. A SUB that prepares a query of its own leaves
-    /// it behind when it returns; the next call has a new variable at the same place, and the
-    /// query left behind there can go.
+    /// it behind when it returns; the next call has a new variable at the same place, which
+    /// tells that the query before it was left behind.
     owners: HashMap<i64, i32>,
+    /// The queries left behind, the oldest first: id, number in this row, size of its rows. They
+    /// go only when there are many: an array that grew has its variables at another place, so a
+    /// query that seems left behind may still be in use. The next call for it takes it back.
+    left: VecDeque<(i32, u64, usize)>,
+    left_size: usize,
+    left_last: u64,
 }
 
 struct Database {
@@ -52,6 +62,8 @@ struct Query {
     /// The row that is read, counted from 1; 0 is before the first.
     at: usize,
     ran: bool,
+    /// Its number in `Store::left`; 0 when it is not left behind.
+    left: u64,
 }
 
 impl Query {
@@ -77,7 +89,11 @@ impl Query {
         let found = match bare.parse::<usize>() {
             // "1" is the first value of a statement that writes its values as ?
             Ok(n) if n >= 1 && n <= self.params.len() => Some(n - 1),
-            _ => self.params.iter().position(|(n, _)| n.as_deref().is_some_and(|n| n[1..].eq_ignore_ascii_case(bare))),
+            // SQL tells :a from :A, so the name as it is written comes first
+            _ => {
+                let find = |same: fn(&str, &str) -> bool| self.params.iter().position(|(n, _)| n.as_deref().is_some_and(|n| same(&n[1..], bare)));
+                find(|a, b| a == b).or_else(|| find(|a, b| a.eq_ignore_ascii_case(b)))
+            }
         };
         let Some(i) = found else {
             let all: Vec<&str> = self.params.iter().map(|(n, _)| n.as_deref().unwrap_or("?")).collect();
@@ -135,6 +151,8 @@ impl Store {
         }
         self.queries.retain(|_, q| q.db != db);
         self.owners.retain(|_, q| self.queries.contains_key(q));
+        self.left.retain(|(q, _, _)| self.queries.contains_key(q));
+        self.left_size = self.left.iter().map(|&(_, _, size)| size).sum();
         self.dbs.remove(&db);
         Ok(())
     }
@@ -242,9 +260,11 @@ impl Store {
                 rows: 0,
                 at: 0,
                 ran: false,
+                left: 0,
             }
         };
-        let id = if self.queries.contains_key(&old) { old } else { self.new_id() };
+        let known = self.queries.contains_key(&old);
+        let id = if known { old } else { self.new_id() };
         if let Some(before) = self.queries.insert(id, q)
             && self.owners.get(&before.owner) == Some(&id)
         {
@@ -253,14 +273,35 @@ impl Store {
         if owner != 0
             && let Some(left) = self.owners.insert(owner, id)
             && left != id
+            // a variable that has a query already came here by SWAP or in an array that moved:
+            // the one that was here is in another variable then
+            && !known
         {
-            self.queries.remove(&left);
+            self.leave_behind(left);
         }
         Ok(id)
     }
 
+    /// Puts a query with the ones left behind, and drops the oldest of them when there are many.
+    fn leave_behind(&mut self, id: i32) {
+        let Some(q) = self.queries.get_mut(&id) else { return };
+        self.left_last += 1;
+        q.left = self.left_last;
+        let size = q.cells.iter().map(size_of_cell).sum();
+        self.left.push_back((id, q.left, size));
+        self.left_size += size;
+        while self.left.len() > LEFT_MAX || (self.left.len() > 1 && self.left_size > LEFT_SIZE) {
+            let Some((id, number, size)) = self.left.pop_front() else { return };
+            self.left_size -= size;
+            if self.queries.get(&id).is_some_and(|q| q.left == number) {
+                self.queries.remove(&id);
+            }
+        }
+    }
+
     pub fn set(&mut self, query: i32, name: &str, v: Value) -> Result<()> {
         let q = self.query_mut(query)?;
+        q.left = 0;
         *q.param(name)? = Some(v);
         q.ran = false;
         Ok(())
@@ -268,6 +309,10 @@ impl Store {
 
     /// Runs the statement with the values it has now, and goes before its first row.
     pub fn run(&mut self, query: i32) -> Result<()> {
+        // when it fails there are no rows, not the ones of the run before
+        let q = self.query_mut(query)?;
+        (q.rows, q.at, q.ran, q.left) = (0, 0, false, 0);
+        q.cells = Vec::new();
         let q = self.query(query)?;
         let mut values = Vec::with_capacity(q.params.len());
         for (i, (name, v)) in q.params.iter().enumerate() {
@@ -301,7 +346,9 @@ impl Store {
         if !self.query(query)?.ran {
             self.run(query)?;
         }
-        self.query_mut(query)
+        let q = self.query_mut(query)?;
+        q.left = 0;
+        Ok(q)
     }
 
     /// Goes to the next row; false after the last.
@@ -415,6 +462,8 @@ fn no_query() -> DbError {
 }
 
 fn csv_line(out: &mut Vec<u8>, cells: impl Iterator<Item = Vec<u8>>) {
+    let mut cells = cells.peekable();
+    let (start, any) = (out.len(), cells.peek().is_some());
     for (i, c) in cells.enumerate() {
         if i > 0 {
             out.push(b',');
@@ -432,6 +481,10 @@ fn csv_line(out: &mut Vec<u8>, cells: impl Iterator<Item = Vec<u8>>) {
             out.extend(c);
         }
     }
+    // a line with nothing on it is no row to most programs
+    if any && out.len() == start {
+        out.extend(b"\"\"");
+    }
     out.push(b'\n');
 }
 
@@ -446,6 +499,16 @@ fn owned(v: ValueRef<'_>) -> Value {
         ValueRef::Text(b) => String::from_utf8(b.to_vec()).map_or_else(|e| Value::Blob(e.into_bytes()), Value::Text),
         ValueRef::Blob(b) => Value::Blob(b.to_vec()),
     }
+}
+
+/// About how much memory a kept value takes.
+fn size_of_cell(v: &Value) -> usize {
+    size_of::<Value>()
+        + match v {
+            Value::Text(s) => s.len(),
+            Value::Blob(b) => b.len(),
+            _ => 0,
+        }
 }
 
 /// A BASIC number: a whole one is stored as an integer, so that 20 stays 20 and not 20.0.

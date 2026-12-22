@@ -5,7 +5,8 @@
 //! - Databases and queries are handles (LONGs from 1) into a store of this thread.
 //! - A call that fails returns its failure value and leaves a message read with
 //!   [`qb_db_error_len`] / [`qb_db_error_copy`]; a call that works clears it.
-//! - Text results go to a result buffer ([`qb_db_result_len`] / [`qb_db_result_copy`]).
+//! - Text results go to a result buffer: the call returns the length, and
+//!   [`qb_db_result_copy`] reads it, once.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -82,16 +83,14 @@ fn copy_out(src: &[u8], dst: *mut u8, cap: i64) -> i64 {
     n as i64
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn qb_db_result_len() -> i64 {
-    STATE.with(|s| s.borrow().result.len() as i64)
-}
-
+/// Copies the result and gives its memory back.
+///
 /// # Safety
 /// `dst` writable for `cap` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn qb_db_result_copy(dst: *mut u8, cap: i64) -> i64 {
-    STATE.with(|s| copy_out(&s.borrow().result, dst, cap))
+    let result = STATE.with(|s| std::mem::take(&mut s.borrow_mut().result));
+    copy_out(&result, dst, cap)
 }
 
 #[unsafe(no_mangle)]

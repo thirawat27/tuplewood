@@ -79,6 +79,7 @@ q.Prepare shop, "SELECT nope FROM product": PRINT LastError
 PRINT q.Fetch; LastError
 q.Prepare shop, "SELECT name FROM product WHERE id = :id"
 PRINT q.Fetch; LastError
+PRINT q.Cells(cells()); UBOUND(cells, 1); LastError
 q.SetNum "idd", 1: PRINT LastError
 q.SetNum "id", 1
 PRINT q.Str("name"); LastError

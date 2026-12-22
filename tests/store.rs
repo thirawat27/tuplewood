@@ -87,22 +87,105 @@ fn values_keep_their_meaning() {
 }
 
 #[test]
-fn a_query_left_behind_by_a_sub_goes_with_the_next_call() {
+fn queries_left_behind_by_a_sub_go_when_there_are_many() {
     let mut s = Store::default();
     let d = s.open(Path::new(":memory:"), false).unwrap();
     let kept = s.prepare(d, 0, 100, "SELECT 1").unwrap();
     let mut last = 0;
-    for _ in 0..1000 {
+    for _ in 0..5000 {
         last = s.prepare(d, 0, 200, "SELECT 2").unwrap();
     }
-    assert_eq!(s.query_count(), 2);
+    // the newest 1000 stay: one of them may be in use at another place
+    assert_eq!(s.query_count(), 1002);
     // the same variable with another statement, then moved to another place
     assert_eq!(s.prepare(d, last, 200, "SELECT 3").unwrap(), last);
     assert_eq!(s.prepare(d, last, 300, "SELECT 4").unwrap(), last);
     let other = s.prepare(d, 0, 200, "SELECT 5").unwrap();
-    assert_eq!(s.query_count(), 3);
+    assert_eq!(s.query_count(), 1003);
     assert!(s.fetch(kept).unwrap() && s.fetch(last).unwrap() && s.fetch(other).unwrap());
     assert_eq!(s.cell(last, "4").unwrap(), &Value::Integer(4));
+}
+
+#[test]
+fn large_results_left_behind_do_not_pile_up() {
+    let mut s = Store::default();
+    let d = s.open(Path::new(":memory:"), false).unwrap();
+    for _ in 0..20 {
+        let q = s.prepare(d, 0, 200, "SELECT zeroblob(10000000)").unwrap();
+        assert!(s.fetch(q).unwrap());
+    }
+    // the last one, and what fits in 64 MiB
+    assert_eq!(s.query_count(), 7);
+}
+
+#[test]
+fn a_query_whose_variable_moved_is_not_lost() {
+    let mut s = Store::default();
+    let d = s.open(Path::new(":memory:"), false).unwrap();
+    // an array of queries grew: its first place is used by other variables from then on
+    let moved = s.prepare(d, 0, 100, "SELECT 1 AS v UNION SELECT 2").unwrap();
+    assert!(s.fetch(moved).unwrap());
+    for i in 0..5000 {
+        s.prepare(d, 0, 100, "SELECT 3").unwrap();
+        if i % 500 == 0 {
+            s.set(moved, "x", Value::Null).unwrap_err();
+        }
+    }
+    assert!(s.fetch(moved).unwrap());
+    assert_eq!(s.cell(moved, "v").unwrap(), &Value::Integer(2));
+}
+
+#[test]
+fn swapped_queries_are_both_kept() {
+    let mut s = Store::default();
+    let d = s.open(Path::new(":memory:"), false).unwrap();
+    let (a, b) = (s.prepare(d, 0, 100, "SELECT 1 AS v").unwrap(), s.prepare(d, 0, 200, "SELECT 2 AS v").unwrap());
+    // SWAP: b is at 100 now and gets another statement
+    assert_eq!(s.prepare(d, b, 100, "SELECT 3 AS v").unwrap(), b);
+    for _ in 0..3000 {
+        s.prepare(d, 0, 300, "SELECT 4").unwrap();
+    }
+    assert!(s.fetch(a).unwrap() && s.fetch(b).unwrap());
+    assert_eq!((s.cell(a, "v").unwrap(), s.cell(b, "v").unwrap()), (&Value::Integer(1), &Value::Integer(3)));
+}
+
+#[test]
+fn a_run_that_fails_leaves_no_rows_of_the_run_before() {
+    let mut s = Store::default();
+    let d = s.open(Path::new(":memory:"), false).unwrap();
+    s.exec(d, "CREATE TABLE t (v); INSERT INTO t VALUES (1), (2)").unwrap();
+    let q = s.prepare(d, 0, 0, "SELECT v FROM t").unwrap();
+    assert!(s.fetch(q).unwrap());
+    s.exec(d, "DROP TABLE t").unwrap();
+    assert!(s.run(q).is_err());
+    assert!(s.cell(q, "v").is_err() && s.fetch(q).is_err() && s.rows(q).is_err());
+}
+
+#[test]
+fn values_whose_names_differ_only_in_case_are_told_apart() {
+    let mut s = Store::default();
+    let d = s.open(Path::new(":memory:"), false).unwrap();
+    let q = s.prepare(d, 0, 0, "SELECT :a AS x, :A AS y, :Name AS z").unwrap();
+    for (name, v) in [("a", 1), ("A", 2), ("name", 3)] {
+        s.set(q, name, Value::Integer(v)).unwrap();
+    }
+    assert!(s.fetch(q).unwrap());
+    for (col, v) in [("x", 1), ("y", 2), ("z", 3)] {
+        assert_eq!(s.cell(q, col).unwrap(), &Value::Integer(v));
+    }
+}
+
+#[test]
+fn an_empty_value_alone_on_a_csv_line_is_still_a_row() {
+    let mut s = Store::default();
+    let d = s.open(Path::new(":memory:"), false).unwrap();
+    for (sql, want) in [
+        ("SELECT 'a' AS v UNION ALL SELECT NULL UNION ALL SELECT '' UNION ALL SELECT 'b'", "v\na\n\"\"\n\"\"\nb\n"),
+        ("SELECT NULL AS v, NULL AS w", "v,w\n,\n"),
+    ] {
+        let q = s.prepare(d, 0, 0, sql).unwrap();
+        assert_eq!(String::from_utf8(s.csv(q).unwrap()).unwrap(), want);
+    }
 }
 
 #[test]

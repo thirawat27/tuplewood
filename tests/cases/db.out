@@ -20,6 +20,7 @@ near "SELEC": syntax error, at: SELEC 1
 no such column: nope, at: nope FROM product
  0 the query has no statement: use Prepare first (closing the database ends its queries)
  0 the value :id is not set (SetNull makes it empty)
+ 0  1 the value :id is not set (SetNull makes it empty)
 no value ':idd' in the statement; it has :id
 there is no row to read 'name' from: use it after Fetch returned -1
 -1 no column 'nmae'; the query gives name

@@ -69,6 +69,10 @@ The package is `tuplewood`; the module a program imports is `db`.
 
 - **Never join what a user types into the SQL.** Set it with `SetStr`: a name like `O'Brien` then
   works, and nobody can run SQL of their own through a box of your program.
+- **Values (`:name`) are for queries.** `shop.Exec`, `shop.Num` and `shop.Str` take none: SQLite
+  reads a `:name` in their SQL as NULL and says nothing. Use a `DbQuery` when there is a value to set.
+- **Dividing two whole numbers gives a whole number**, as SQL has it. `SetNum` stores 5 and 2 as whole
+  numbers, so `:a / :b` is 2; write `:a * 1.0 / :b` for 2.5.
 - **Errors stop the program with the reason.** After `Db_Strict 0` a failed call gives 0 or `""`
   instead, and `LastError` says why.
 - **Many changes or searches in a row belong between `Begin` and `Commit`.** On the computer this was
@@ -82,7 +86,9 @@ The package is `tuplewood`; the module a program imports is `db`.
 - Text is UTF-8. Text that is not is refused, not changed; `SetBlob` stores any bytes.
 - The rows of a query are in memory, so a loop may change the table it reads.
 - A `DbQuery` belongs to one variable. Pass it to a SUB as you like, but do not copy it with `=`.
-  One that is local to a SUB is cleaned up by itself.
+  One that is local to a SUB is cleaned up by itself, but not at once: its rows
+  stay in memory until later queries take their place. After a large result use `q.Free`.
+- A `Db` is not closed by itself. One that is local to a SUB needs its `Close` before the SUB ends.
 - The file is a normal SQLite 3 file. Any SQLite program opens it, and `db` opens theirs.
 
 The SQL is SQLite's: see [its reference](https://sqlite.org/lang.html).

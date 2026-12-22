@@ -159,6 +159,7 @@ FUNCTION Db_IsOpen& (d AS Db)
 END FUNCTION
 
 ' Runs SQL that gives no rows: one statement, or several with ; between them.
+' It has no values to set: SQLite reads a :name in it as NULL. Use a DbQuery.
 SUB Db_Exec (d AS Db, sql AS STRING)
     DBx_Done qb_db_exec&(d.id, _OFFSET(sql), LEN(sql))
 END SUB
@@ -257,6 +258,8 @@ SUB DbQuery_SetStr (q AS DbQuery, valueName AS STRING, text AS STRING)
     DBx_Done qb_db_set_text&(q.id, _OFFSET(valueName), LEN(valueName), _OFFSET(text), LEN(text), 0)
 END SUB
 
+' A whole number is stored as one, and SQL divides two of them to a whole number:
+' write :a * 1.0 / :b for the fraction.
 SUB DbQuery_SetNum (q AS DbQuery, valueName AS STRING, number AS DOUBLE)
     DBx_Done qb_db_set_num&(q.id, _OFFSET(valueName), LEN(valueName), number)
 END SUB
@@ -340,7 +343,8 @@ END FUNCTION
 FUNCTION DbQuery_Cells& (q AS DbQuery, cells() AS STRING)
     DIM r AS LONG, c AS LONG, rowCount AS LONG, colCount AS LONG
     rowCount = DbQuery_Rows&(q)
-    colCount = DbQuery_Cols&(q)
+    ' when that failed LastError has the reason, which another call would clear
+    IF LastError = "" THEN colCount = DbQuery_Cols&(q)
     IF rowCount = 0 OR colCount = 0 THEN
         REDIM cells(1 TO 1, 1 TO 1) AS STRING
         EXIT FUNCTION
