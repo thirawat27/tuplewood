@@ -92,6 +92,19 @@ package ชื่อ `tuplewood` ส่วนโมดูลที่เรี�
 
 ภาษา SQL เป็นของ SQLite ดูทั้งหมดได้ที่ [เอกสารของ SQLite](https://sqlite.org/lang.html)
 
+## Showcase
+
+หน้าต่างด้านบนสุดคือ [`stock.bas`](examples/stock.bas) ส่วน [`sales.bas`](examples/sales.bas) พิมพ์รายงานจากสองตารางที่ join กัน:
+
+```text
+Made a new sales book.
+Sales so far: 10
+
+Coffee         13 sold      585.00
+Cake            8 sold      484.00
+Tea            10 sold      350.00
+```
+
 ## ตัวอย่าง
 
 | | |

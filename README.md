@@ -95,6 +95,20 @@ The package is `tuplewood`; the module a program imports is `db`.
 
 The SQL is SQLite's: see [its reference](https://sqlite.org/lang.html).
 
+## Showcase
+
+The window at the top is [`stock.bas`](examples/stock.bas). [`sales.bas`](examples/sales.bas) prints a report
+from two joined tables:
+
+```text
+Made a new sales book.
+Sales so far: 10
+
+Coffee         13 sold      585.00
+Cake            8 sold      484.00
+Tea            10 sold      350.00
+```
+
 ## Examples
 
 | | |

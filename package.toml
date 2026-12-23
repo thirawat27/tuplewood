@@ -1,9 +1,9 @@
 [package]
 name = "tuplewood"
-version = "0.1.0"
+version = "0.1.1"
 description = "SQL databases in one file, with SQLite: tables, queries with values filled in safely, transactions and backups"
 license = "MIT"
-qbnex = ">=2.3.2"
+qbnex = ">=2.6.2"
 abi = 1
 homepage = "https://github.com/thirawat27/tuplewood"
 repository = "https://github.com/thirawat27/tuplewood"
