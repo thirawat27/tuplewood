@@ -4,6 +4,7 @@
 //! A query runs to its end at once and keeps its rows, so a program that walks through them
 //! holds no lock on the file, and may change the same table inside the loop.
 
+use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -63,7 +64,7 @@ struct Query {
     at: usize,
     ran: bool,
     /// Its number in `Store::left`; 0 when it is not left behind.
-    left: u64,
+    left: Cell<u64>,
 }
 
 impl Query {
@@ -115,6 +116,13 @@ impl Store {
 
     fn query(&self, id: i32) -> Result<&Query> {
         self.queries.get(&id).ok_or_else(no_query)
+    }
+
+    /// A query that is read: it is in use, not left behind.
+    fn used(&self, id: i32) -> Result<&Query> {
+        let q = self.query(id)?;
+        q.left.set(0);
+        Ok(q)
     }
 
     fn query_mut(&mut self, id: i32) -> Result<&mut Query> {
@@ -260,7 +268,7 @@ impl Store {
                 rows: 0,
                 at: 0,
                 ran: false,
-                left: 0,
+                left: Cell::new(0),
             }
         };
         let known = self.queries.contains_key(&old);
@@ -286,14 +294,14 @@ impl Store {
     fn leave_behind(&mut self, id: i32) {
         let Some(q) = self.queries.get_mut(&id) else { return };
         self.left_last += 1;
-        q.left = self.left_last;
+        q.left.set(self.left_last);
         let size = q.cells.iter().map(size_of_cell).sum();
-        self.left.push_back((id, q.left, size));
+        self.left.push_back((id, self.left_last, size));
         self.left_size += size;
         while self.left.len() > LEFT_MAX || (self.left.len() > 1 && self.left_size > LEFT_SIZE) {
             let Some((id, number, size)) = self.left.pop_front() else { return };
             self.left_size -= size;
-            if self.queries.get(&id).is_some_and(|q| q.left == number) {
+            if self.queries.get(&id).is_some_and(|q| q.left.get() == number) {
                 self.queries.remove(&id);
             }
         }
@@ -301,7 +309,7 @@ impl Store {
 
     pub fn set(&mut self, query: i32, name: &str, v: Value) -> Result<()> {
         let q = self.query_mut(query)?;
-        q.left = 0;
+        q.left.set(0);
         *q.param(name)? = Some(v);
         q.ran = false;
         Ok(())
@@ -311,7 +319,8 @@ impl Store {
     pub fn run(&mut self, query: i32) -> Result<()> {
         // when it fails there are no rows, not the ones of the run before
         let q = self.query_mut(query)?;
-        (q.rows, q.at, q.ran, q.left) = (0, 0, false, 0);
+        (q.rows, q.at, q.ran) = (0, 0, false);
+        q.left.set(0);
         q.cells = Vec::new();
         let q = self.query(query)?;
         let mut values = Vec::with_capacity(q.params.len());
@@ -347,7 +356,7 @@ impl Store {
             self.run(query)?;
         }
         let q = self.query_mut(query)?;
-        q.left = 0;
+        q.left.set(0);
         Ok(q)
     }
 
@@ -365,12 +374,12 @@ impl Store {
     }
 
     pub fn cols(&self, query: i32) -> Result<usize> {
-        Ok(self.query(query)?.names.len())
+        Ok(self.used(query)?.names.len())
     }
 
     /// The name of column `i`, counted from 1.
     pub fn col_name(&self, query: i32, i: i32) -> Result<String> {
-        let names = &self.query(query)?.names;
+        let names = &self.used(query)?.names;
         match usize::try_from(i).ok().and_then(|i| i.checked_sub(1)).and_then(|i| names.get(i)) {
             Some(n) => Ok(n.clone()),
             None => bail!("column {i} is outside 1 to {}", names.len()),
@@ -378,12 +387,12 @@ impl Store {
     }
 
     pub fn cell(&self, query: i32, name: &str) -> Result<&Value> {
-        self.query(query)?.cell(name)
+        self.used(query)?.cell(name)
     }
 
     /// The cell at `row`, `col`, both counted from 1.
     pub fn cell_at(&self, query: i32, row: i32, col: i32) -> Result<&Value> {
-        let q = self.query(query)?;
+        let q = self.used(query)?;
         let at = |n: i32, size: usize| usize::try_from(n).ok().and_then(|n| n.checked_sub(1)).filter(|&n| n < size);
         let v = at(row, q.rows).zip(at(col, q.names.len())).and_then(|(r, c)| q.cells.get(r * q.names.len() + c));
         v.ok_or_else(|| DbError(format!("there is no cell in row {row}, column {col}")))

@@ -136,6 +136,23 @@ fn a_query_whose_variable_moved_is_not_lost() {
 }
 
 #[test]
+fn a_query_that_is_only_read_is_not_lost() {
+    let mut s = Store::default();
+    let d = s.open(Path::new(":memory:"), false).unwrap();
+    let readers: [fn(&mut Store, i32) -> bool; 4] =
+        [|s, q| s.cell(q, "v").is_ok(), |s, q| s.cell_at(q, 1, 1).is_ok(), |s, q| s.cols(q).is_ok(), |s, q| s.col_name(q, 1).is_ok()];
+    for read in readers {
+        // one row, fetched once, in an array that grew
+        let moved = s.prepare(d, 0, 100, "SELECT 1 AS v").unwrap();
+        assert!(s.fetch(moved).unwrap());
+        for _ in 0..5000 {
+            s.prepare(d, 0, 100, "SELECT 3").unwrap();
+            assert!(read(&mut s, moved));
+        }
+    }
+}
+
+#[test]
 fn swapped_queries_are_both_kept() {
     let mut s = Store::default();
     let d = s.open(Path::new(":memory:"), false).unwrap();

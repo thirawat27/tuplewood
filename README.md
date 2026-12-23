@@ -88,6 +88,8 @@ The package is `tuplewood`; the module a program imports is `db`.
 - A `DbQuery` belongs to one variable. Pass it to a SUB as you like, but do not copy it with `=`.
   One that is local to a SUB is cleaned up by itself, but not at once: its rows
   stay in memory until later queries take their place. After a large result use `q.Free`.
+  In an array of more than 1,000 queries that grows with `REDIM _PRESERVE`, prepare them after it has
+  its full size.
 - A `Db` is not closed by itself. One that is local to a SUB needs its `Close` before the SUB ends.
 - The file is a normal SQLite 3 file. Any SQLite program opens it, and `db` opens theirs.
 
