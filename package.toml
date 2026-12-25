@@ -1,9 +1,9 @@
 [package]
 name = "tuplewood"
-version = "0.1.1"
+version = "1.0.0"
 description = "SQL databases in one file, with SQLite: tables, queries with values filled in safely, transactions and backups"
 license = "MIT"
-qbnex = ">=2.6.2"
+qbnex = ">=2.7.0"
 abi = 1
 homepage = "https://github.com/thirawat27/tuplewood"
 repository = "https://github.com/thirawat27/tuplewood"
@@ -11,6 +11,10 @@ keywords = ["database", "sql", "sqlite"]
 
 [modules]
 db = "bas/db.bas"
+db_frame = "bas/db_frame.bas"
+
+[dependencies]
+dataframe = "^1.0.0"
 
 [libs]
 windows-x64 = ["lib/windows-x64/qb_tuplewood.dll"]

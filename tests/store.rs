@@ -3,8 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use qb_tuplewood::store::{Store, integer_of, is_network_mount, number, string, text_of};
-use rusqlite::types::Value;
+use qb_tuplewood::store::{Store, integer_of, is_network_mount, number, text_of};
+use rusqlite::types::{Value, ValueRef};
 
 fn file(name: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!("tuplewood-{}-{name}", std::process::id()));
@@ -13,7 +13,7 @@ fn file(name: &str) -> PathBuf {
 }
 
 fn one(s: &Store, db: i32, sql: &str) -> i64 {
-    integer_of(&s.one(db, sql).unwrap().unwrap()).unwrap()
+    integer_of((&s.one(db, sql).unwrap().unwrap()).into()).unwrap()
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn a_query_sees_a_column_added_after_prepare() {
     let q = s.prepare(d, 0, 0, "SELECT * FROM t").unwrap();
     s.exec(d, "ALTER TABLE t ADD COLUMN b DEFAULT 7").unwrap();
     assert!(s.fetch(q).unwrap());
-    assert_eq!(s.cell(q, "b").unwrap(), &Value::Integer(7));
+    assert_eq!(s.cell(q, "b").unwrap(), ValueRef::Integer(7));
 }
 
 #[test]
@@ -79,11 +79,10 @@ fn values_keep_their_meaning() {
     assert_eq!(number(20.0).unwrap(), Value::Integer(20));
     assert_eq!(number(0.5).unwrap(), Value::Real(0.5));
     assert!(number(f64::NAN).is_err());
-    assert!(string(&[0xff]).is_err());
-    assert_eq!(text_of(&Value::Real(45.0)), b"45");
-    assert_eq!(text_of(&Value::Real(1e300)), b"1e300");
-    assert_eq!(integer_of(&Value::Integer(i64::MAX)).unwrap(), i64::MAX);
-    assert!(integer_of(&Value::Real(1.5)).is_err());
+    assert_eq!(text_of(ValueRef::Real(45.0)), b"45");
+    assert_eq!(text_of(ValueRef::Real(1e300)), b"1e300");
+    assert_eq!(integer_of(ValueRef::Integer(i64::MAX)).unwrap(), i64::MAX);
+    assert!(integer_of(ValueRef::Real(1.5)).is_err());
 }
 
 #[test]
@@ -103,7 +102,7 @@ fn queries_left_behind_by_a_sub_go_when_there_are_many() {
     let other = s.prepare(d, 0, 200, "SELECT 5").unwrap();
     assert_eq!(s.query_count(), 1003);
     assert!(s.fetch(kept).unwrap() && s.fetch(last).unwrap() && s.fetch(other).unwrap());
-    assert_eq!(s.cell(last, "4").unwrap(), &Value::Integer(4));
+    assert_eq!(s.cell(last, "4").unwrap(), ValueRef::Integer(4));
 }
 
 #[test]
@@ -132,7 +131,7 @@ fn a_query_whose_variable_moved_is_not_lost() {
         }
     }
     assert!(s.fetch(moved).unwrap());
-    assert_eq!(s.cell(moved, "v").unwrap(), &Value::Integer(2));
+    assert_eq!(s.cell(moved, "v").unwrap(), ValueRef::Integer(2));
 }
 
 #[test]
@@ -163,7 +162,7 @@ fn swapped_queries_are_both_kept() {
         s.prepare(d, 0, 300, "SELECT 4").unwrap();
     }
     assert!(s.fetch(a).unwrap() && s.fetch(b).unwrap());
-    assert_eq!((s.cell(a, "v").unwrap(), s.cell(b, "v").unwrap()), (&Value::Integer(1), &Value::Integer(3)));
+    assert_eq!((s.cell(a, "v").unwrap(), s.cell(b, "v").unwrap()), (ValueRef::Integer(1), ValueRef::Integer(3)));
 }
 
 #[test]
@@ -188,7 +187,7 @@ fn values_whose_names_differ_only_in_case_are_told_apart() {
     }
     assert!(s.fetch(q).unwrap());
     for (col, v) in [("x", 1), ("y", 2), ("z", 3)] {
-        assert_eq!(s.cell(q, col).unwrap(), &Value::Integer(v));
+        assert_eq!(s.cell(q, col).unwrap(), ValueRef::Integer(v));
     }
 }
 
@@ -213,7 +212,7 @@ fn the_fast_mode_goes_on_and_off_and_searching_works_read_only() {
     s.exec(d, "CREATE TABLE t (v); INSERT INTO t VALUES (5)").unwrap();
     for (on, mode) in [(true, "wal"), (true, "wal"), (false, "delete")] {
         s.fast(d, on).unwrap();
-        assert_eq!(text_of(&s.one(d, "PRAGMA journal_mode").unwrap().unwrap()), mode.as_bytes());
+        assert_eq!(text_of((&s.one(d, "PRAGMA journal_mode").unwrap().unwrap()).into()), mode.as_bytes());
     }
     s.close(d).unwrap();
     let d = s.open(&p, true).unwrap();
@@ -239,4 +238,51 @@ fn network_drives_are_told_from_disks() {
     ] {
         assert_eq!(is_network_mount(mounts, Path::new(f)), want, "{f}");
     }
+}
+
+#[test]
+fn text_that_is_not_utf8_is_refused_and_kept_as_bytes() {
+    let mut s = Store::default();
+    let d = s.open(Path::new(":memory:"), false).unwrap();
+    let q = s.prepare(d, 0, 0, "SELECT :v AS v, CAST(x'41ff' AS TEXT) AS w").unwrap();
+    s.set_text(q, "v", "ก".as_bytes()).unwrap();
+    assert!(s.set_text(q, "v", &[0xff]).unwrap_err().0.contains("not UTF-8"));
+    assert!(s.fetch(q).unwrap());
+    // the value before stays, and what another program stored wrong can still be read
+    assert_eq!(s.cell(q, "v").unwrap(), ValueRef::Text("ก".as_bytes()));
+    assert_eq!(s.cell(q, "w").unwrap(), ValueRef::Blob(&[0x41, 0xff]));
+}
+
+#[test]
+fn blocks_have_every_cell_whatever_fits_in_them() {
+    let mut s = Store::default();
+    let d = s.open(Path::new(":memory:"), false).unwrap();
+    let q = s.prepare(d, 0, 0, "SELECT 1 AS a, 'ทะเล' AS b, NULL AS c UNION ALL SELECT 2.5, '', x'00ff' UNION ALL SELECT -3, 'end', 'x'").unwrap();
+    assert_eq!(s.rows(q).unwrap(), 3);
+    let every: [&[u8]; 9] = [b"1", "ทะเล".as_bytes(), b"", b"2.5", b"", b"\x00\xff", b"-3", b"end", b"x"];
+    for col in 0..=3 {
+        let want: Vec<&[u8]> = every.iter().enumerate().filter(|(i, _)| col == 0 || i % 3 == col - 1).map(|(_, c)| *c).collect();
+        for size in 0..60 {
+            let (mut got, mut out) = (Vec::new(), vec![0u8; size]);
+            loop {
+                let used = s.block(q, col, got.len(), &mut out).unwrap();
+                if used == 0 {
+                    break;
+                }
+                if used > out.len() {
+                    out = vec![0; used];
+                    continue;
+                }
+                let mut rest = &out[..used];
+                while let Some((length, more)) = rest.split_first_chunk::<4>() {
+                    let (text, more) = more.split_at(u32::from_le_bytes(*length) as usize);
+                    got.push(text.to_vec());
+                    rest = more;
+                }
+            }
+            assert_eq!(got, want, "column {col}, {size} bytes");
+        }
+    }
+    assert!(s.block(q, 4, 0, &mut []).is_err());
+    assert_eq!(s.block(q, 3, usize::MAX, &mut []).unwrap(), 0);
 }

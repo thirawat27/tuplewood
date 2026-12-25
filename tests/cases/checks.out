@@ -1,0 +1,17 @@
+
+Names
+  ok    Names > finds a row by a value
+  ok    Names > looks a value up
+  ok    Names > adds a row or changes it
+  ok    Names > gives an array with all columns when there are no rows
+
+Frames
+  ok    Frames > goes into a frame and back
+
+Mistakes
+
+Database error: Migrate needs a version from 1
+  ok    Mistakes > stops the program in strict mode
+  ok    Mistakes > tells the kind of an error
+
+7 tests: 7 passed (16 checks)

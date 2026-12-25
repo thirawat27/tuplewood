@@ -1,6 +1,6 @@
 [package]
 name = "qb-tuplewood"
-version = "0.1.1"
+version = "1.0.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.100"
@@ -18,7 +18,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # "bundled" compiles the SQLite source that comes with the crate, so the library needs no
 # SQLite on the computer. That is C: building this package needs a C compiler, using it does not.
-rusqlite = { version = "0.44.0", default-features = false, features = ["bundled", "cache"] }
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled", "cache", "hooks"] }
 
 [profile.release]
 opt-level = 3

@@ -1,0 +1,69 @@
+last id 3 count 3  1 
+ 3 :1 Coffee 45.5 20|2 ชาเย็น 35 7|3 O'Brien`; DROP TABLE product; --  0|
+ 1 :2 ชาเย็น 35 7|
+ 1 :3 O'Brien`; DROP TABLE product; --  0|
+updated 1 40
+50 20 4 
+deleted 1  0 -1 
+[]
+ 1 Cake
+ 2 Coffee
+ 3 ชาเย็น
+-1 -1 Coffee-1 Cake
+page 2: 1  3 -1 ชาเย็น
+page 9: 0  3  0 
+all: 3 
+ 1  3 aa-1 4
+ 1 product
+id:INTEGER|name:TEXT|price:REAL|on hand:INTEGER|note:|
+product_name_unique|product_price_DESC_name_index|
+-1  0 here
+SEARCH product USING INDEX product_name_unique (name=?)
+SCAN product
+last id 6 changes 1 
+search หอมมะลิ: 5 
+search ข้าว: 6  5 
+search ข้าว กุลา: 5 
+search 5: 5 
+search 0%: 6 
+search COFF: 1 
+search "hi" OR * NEAR(:
+search "hi": 6 
+search zzz:
+search   : 1  2  4  5  6 
+search coffee:
+search latte: 1 
+search tea: 2 
+search ชาเย็น:
+search cake:
+ 2 product product_search
+[]
+table product has no column named nope|sql
+ 0 the query has no statement: use Prepare first (closing the database ends its queries)|usage 0 
+no such table: nothing
+Insert needs names with a comma between them, not 'name,,price'
+the name 'NAME' is two times in 'name, NAME'
+a name is empty
+no such column: price DESC; DROP TABLE product, at: `price DESC; DROP TABLE product`
+no such column: nope, at: `nope` IS ?
+Update cannot find the row by 'id' and change it too: write that UPDATE with Prepare
+Update needs names with a comma between them, not ''
+Delete needs names with a comma between them, not ''
+Upsert finds the row by 'id', so its columns must have it: 'price'
+ON CONFLICT clause does not match any PRIMARY KEY or UNIQUE constraint
+UNIQUE constraint failed: product.name|unique 2067 
+NOT NULL constraint failed: product.name|notnull
+ 0 Page and Total need one SELECT statement, with nothing behind it 0 
+Page needs a number from 1 and a size from 0, not 0 and 5
+ 0 no such table: nothing
+ 0 no such column: nope, at: `nope` = ?1
+ 0  1 no table 'nothing'
+ 0 no table 'nothing'
+AddColumn needs a name and a type, such as note TEXT
+-1 -1 
+no column 'nope' in 'product'; it has id, name, price, on hand, note, made
+CreateSearch needs a table with an INTEGER PRIMARY KEY; 'plain' has none
+no search for 'plain': use CreateSearch first
+ 0  1 no column 'nope' in the result|usage
+ 0 the database is not open
+the database is not open

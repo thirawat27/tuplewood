@@ -1,0 +1,64 @@
+ 3 
+INTEGER TEXT REAL INTEGER TEXT
+code,name,price,qty,phone
+1,"ชา, เย็น",35.5,2,0812345678
+2,"say ""hi""
+twice",40,,007
+3,,-1,5,x
+[
+{"code":1,"name":"ชา, เย็น","price":35.5,"qty":2,"phone":"0812345678"},
+{"code":2,"name":"say \"hi\"\ntwice","price":40,"qty":null,"phone":"007"},
+{"code":3,"name":"","price":-1,"qty":5,"phone":"x"}
+]
+ 1  1  74.5 
+ 3 ชา, เย็น 3 
+2-1 
+ 1 9.5
+[]
+[
+{"a":1,"b":"00ff","c":0.5,"d":"tab\t\u0001\\"}
+]
+bytes-1 
+steps-1 -1  100 -1  0 
+ 500 delete[]
+ 0  500 -1 wal
+ 500 
+ 3  3 
+ 4  3  1  0 
+ 5  4 
+ 0 no such table: old copy.item
+ 0 the CSV is empty: its first line must have the names of the columns
+ 0 line 1: column 2 has no name
+ 0 line 1: two columns have the name 'CODE'
+ 0 table item has no column named nope
+ 0 line 4 has 1 fields, and the first line 2 3 
+ 0 line 2: a field starts with a quote and never ends 0 
+ 0 line 2: there is text behind the quote that ends a field
+ 0 line 2: the text is not UTF-8; save the file as CSV UTF-8 0 
+ 0 the separator of CSV is one character, such as , or ; or a tab
+ 0 -1 
+ 0 line 3: NOT NULL constraint failed: strictly.b|notnull 0 
+ 0 line 3: UNIQUE constraint failed: strictly.a|unique-1 
+ 1  0 
+-1 'data' has no value in this row, so there is nothing to write 0 
+no column 'nope'; the query gives id, data
+-1 
+the file to write needs a name
+-1 
+-1 
+ 0 no backup is started: use BackupStart first
+the backup cannot be the database itself: tuplewood_files.db
+Backup needs a file name
+a backup is not finished: call BackupStep until it gives 0
+ 0 BackupStep needs a number of pages from 1
+ 0 BackupStep cannot copy inside a transaction: use Commit or Rollback first
+-1 -1  0 
+unable to open database file: no_such_file.db|file
+tuplewood_files.tmp: file is not a database|notadatabase
+tuplewood_files.tmp: file is not a database|notadatabase
+a name is empty
+no such database: x
+the backup cannot be the database itself: tuplewood_files.db
+ 500 []
+ 0 line 2: attempt to write a readonly database|readonly
+attempt to write a readonly database

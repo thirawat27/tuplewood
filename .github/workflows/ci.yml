@@ -125,13 +125,21 @@ jobs:
       - name: Build and install the package
         if: steps.qbnex.outputs.ready == '1'
         shell: bash
+        # The examples and cases use these packages too. They come from their main branches,
+        # each after those it needs itself.
+        env:
+          PACKAGES: siamtext qbtest clockwork codemark dataframe webnest formkit tuplewood
         run: |
           set -e
           (cd tuplewood && cargo build --release --locked)
           mkdir -p tuplewood/lib/${{ matrix.platform }}
           cp tuplewood/target/release/${{ matrix.lib }} tuplewood/lib/${{ matrix.platform }}/
           qbit=qbnex/qbit; [ "$RUNNER_OS" = "Windows" ] && qbit=qbnex/qbit.exe
-          "$qbit" install ./tuplewood --quiet
+          for p in $PACKAGES; do
+            case $p in discord|linebot|telegram) repo=$p.bas ;; *) repo=$p ;; esac
+            [ -d "$p" ] || git clone --quiet --depth 1 "https://github.com/thirawat27/$repo" "$p"
+            "$qbit" install "./$p" --quiet
+          done
           "$qbit" list
 
       - name: Compile the examples
@@ -139,8 +147,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          qb=qbnex/qb; qbit=qbnex/qbit; [ "$RUNNER_OS" = "Windows" ] && qb=qbnex/qb.exe && qbit=qbnex/qbit.exe
-          "$qbit" install formkit --quiet
+          qb=qbnex/qb; [ "$RUNNER_OS" = "Windows" ] && qb=qbnex/qb.exe
           for f in tuplewood/examples/*.bas; do "$qb" "$f" -o "${f%.bas}.exe"; test -s "${f%.bas}.exe"; done
           cd tuplewood/examples && ./sales.exe && ./sales.exe
 

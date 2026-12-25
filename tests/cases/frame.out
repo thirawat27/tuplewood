@@ -1,0 +1,28 @@
+(4, 6) city, code, qty, price, big, the id
+text text number number text number 
+เชียงใหม่|007|3|45.5|9007199254740993| 0  0 
+Bangkok|NA|2|60|9007199254740993| 0  0 
+Bangkok| a,"b
+c |5|0.1|9007199254740993| 0  0 
+|12|5||9007199254740993|-1 -1 
+city,qty_sum
+Bangkok,7
+เชียงใหม่,3
+ 4  4  8 
+TEXT NUMERIC NUMERIC
+ 8 
+text integer real,text integer integer,text integer null
+ 2 Bangkok
+(4, 1)-1  4  1 
+(0, 2) city, qty 0 -1  0 
+city, city.1 007
+`a,`b`, `a,`b.1`, ` c ` text "a,`b","a,`b.1"," c "
+007,None,เชียงใหม่
+NA,None,Bangkok
+ 0 the statement gives no columns, so there is no frame
+ 0 -1 
+ 0 -1  0 
+ 0 table strictly has no column named qty_sum
+ 0 line 2: NOT NULL constraint failed: strictly.city|notnull 0  0 
+ 0 the database is not open
+ 0 the query has no statement: use Prepare first (closing the database ends its queries)
