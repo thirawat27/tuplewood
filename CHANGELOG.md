@@ -5,7 +5,7 @@ All notable changes to tuplewood.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0]
+## [1.0.0] - 2026-12-31
 
 ### Added
 
@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `q.First`, `q.Column` and `q.Plan`.
 - `Db_ErrorKind` and `Db_ErrorCode` tell errors apart; `Db_Today`, `Db_Now` and `Db_IsoDate` give dates that sort.
 - A second module, `db_frame`: `q.Frame` and `shop.SaveFrame` for the frames of the package dataframe.
+- A third module, `db_class`: the classes `SqlDatabase` and `SqlQuery`, with chained calls. It needs a QBNex newer than 3.1.0; the other modules do not.
 - `docs/reference.md` names every statement and function. New examples: `catalog.bas`, `report.bas` and `api.bas`.
 
 ### Changed
