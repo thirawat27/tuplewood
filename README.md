@@ -164,6 +164,29 @@ shop.Close
 
 `db_frame` imports `db` too. A program that needs no frames imports `db` alone and stays small.
 
+## Classes: `'$IMPORT:'db_class'`
+
+The same calls as objects: a database gives its queries, and calls are chained.
+
+```basic
+'$IMPORT:'db_class'
+DIM shop AS NEW SqlDatabase("shop.db"), q AS SqlQuery
+shop.CreateTable "product", "id INTEGER PRIMARY KEY, name TEXT, price REAL"
+shop.Insert("product", "name, price").SetStr("name", "Coffee").SetNum("price", 45.5).Exec
+
+q = shop.Prepare("SELECT name, price FROM product WHERE price < :max").SetNum("max", 50)
+WHILE q.Fetch
+    PRINT q.Str("name"); q.Num("price")
+WEND
+shop.Close
+```
+
+A variable of a class is a reference: `b = a` names the same query, and a `FUNCTION` can give one back.
+The memory of a query comes back by itself; close a database with `Close`. `q.Raw` and `shop.Raw` are
+the `DbQuery` and `Db` inside, for calls the classes do not have: `df = DbQuery_Frame(q.Raw)`.
+
+Classes need a QBNex newer than 3.1.0. The modules `db` and `db_frame` work without them.
+
 ## Errors and dates
 
 After `Db_Strict 0`, `Db_ErrorKind` tells in one word what kind of error `LastError` is: `unique` (the value is

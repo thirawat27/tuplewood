@@ -1,0 +1,27 @@
+open-1 
+last id 3 count 3 -1  9007199254740993
+Coffee 45.5  0  0 
+O'Brien 0 -1  9007199254740993 
+ชาเย็น 35  0  0 
+ 3  3  name [
+{"name":"Coffee","price":45.5,"note":null},
+{"name":"O'Brien","price":null,"note":"9007199254740993"},
+{"name":"ชาเย็น","price":35,"note":null}
+]
+
+-1  80.5  OK
+page 1 of 3 
+ 3 Coffee ชาเย็น
+ 1 product 5 name-1  0 
+same-1 -1 Coffee
+other-1 other Coffee
+in-1  1  3 
+back 0 45.5 3 
+search-1 ชาเย็น
+version 1  2 
+cheap: ชาเย็น
+-3001 kept 77 
+sum 80200 
+unique: UNIQUE constraint failed: product.name
+ 0 usage
+open 0  0 -1 

@@ -24,6 +24,7 @@ A function that gives yes or no gives -1 or 0.
 - [Queries: the rows](#queries-the-rows)
 - [Queries: the whole result](#queries-the-whole-result)
 - [Frames](#frames)
+- [Classes](#classes)
 - [Errors](#errors)
 - [Dates](#dates)
 - [How values are kept](#how-values-are-kept)
@@ -227,6 +228,20 @@ A file that is written replaces an older one only when it is complete.
 |---|---|
 | `q.Frame` | the rows as a new frame, 0 after an error; free it with `DF_Free`. A column in which every value is a number is a number column, any other is text. NULL and an empty text are missing values. Bytes that are not text are an error |
 | `shop.SaveFrame(table$, df)` | adds the rows of a frame to a table, all or none, by the names of the columns, and gives how many there were. A table that is not there is made. A missing value is NULL |
+
+## Classes
+
+`'$IMPORT:'db_class'`, with a QBNex newer than 3.1.0. `SqlDatabase` has the calls of a `Db` and `SqlQuery`
+those of a `DbQuery`, with the same names, values and errors. What is different:
+
+| | |
+|---|---|
+| `DIM shop AS NEW SqlDatabase([fileName$], [readOnly])` | a database, opened when a file is named |
+| `shop.Prepare(sql$)` | a new query, where a `DbQuery` has `q.Prepare shop, sql$`. `shop.Insert`, `shop.Update`, `shop.Upsert`, `shop.Delete`, `shop.Find` and `shop.Search` do the same, with the values that follow `shop` in the calls of a `DbQuery` |
+| `q.SetStr q.SetNum q.SetInt q.SetBlob q.SetFile q.SetNull q.Page q.Exec` | give the query again, for the next call of a chain |
+| `shop.Raw`, `q.Raw` | the `Db` and `DbQuery` inside, for the calls the classes do not have: indexes and the type of a column, a backup in steps, a second file, settings, and frames |
+
+`b = a` names the same object. `Clone` copies the object, not the database or the query: do not use it here.
 
 ## Errors
 

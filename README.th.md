@@ -161,6 +161,29 @@ shop.Close
 
 `db_frame` เรียก `db` ให้แล้ว โปรแกรมที่ไม่ใช้เฟรมให้เรียกแค่ `db` โปรแกรมจะได้เล็กเหมือนเดิม
 
+## แบบคลาส: `'$IMPORT:'db_class'`
+
+คำสั่งชุดเดิมในรูปแบบวัตถุ ฐานข้อมูลเป็นตัวสร้างคำสั่งค้นหา และเขียนต่อกันเป็นสายได้:
+
+```basic
+'$IMPORT:'db_class'
+DIM shop AS NEW SqlDatabase("shop.db"), q AS SqlQuery
+shop.CreateTable "product", "id INTEGER PRIMARY KEY, name TEXT, price REAL"
+shop.Insert("product", "name, price").SetStr("name", "Coffee").SetNum("price", 45.5).Exec
+
+q = shop.Prepare("SELECT name, price FROM product WHERE price < :max").SetNum("max", 50)
+WHILE q.Fetch
+    PRINT q.Str("name"); q.Num("price")
+WEND
+shop.Close
+```
+
+ตัวแปรของคลาสเป็นการอ้างอิง `b = a` จึงหมายถึงคำสั่งค้นหาเดียวกัน และ `FUNCTION` ส่งกลับมาได้
+หน่วยความจำของคำสั่งค้นหาคืนเอง ส่วนฐานข้อมูลให้ปิดด้วย `Close` ถ้าต้องใช้คำสั่งที่คลาสไม่มี ให้ใช้ `q.Raw` และ `shop.Raw`
+ซึ่งเป็น `DbQuery` และ `Db` ที่อยู่ข้างใน เช่น `df = DbQuery_Frame(q.Raw)`
+
+คลาสต้องใช้ QBNex ที่ใหม่กว่า 3.1.0 ส่วนโมดูล `db` และ `db_frame` ใช้กับรุ่นเดิมได้ตามปกติ
+
 ## ข้อผิดพลาดและวันที่
 
 หลังสั่ง `Db_Strict 0` ดูได้จาก `Db_ErrorKind` ว่า `LastError` เป็นข้อผิดพลาดชนิดใด โดยได้เป็นคำเดียว: `unique` (มีค่านี้อยู่แล้ว)
